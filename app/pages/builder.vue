@@ -3,6 +3,7 @@ import { useResumeStore } from '~/stores/resume';
 import { EyeIcon, FileText } from 'lucide-vue-next';
 import { Button } from '~/components/ui/button';
 import ZoomControls from '~/components/elements/ZoomControls.vue';
+import LanguageSelector from '~/components/elements/LanguageSelector.vue';
 import ResumeBuilderHeader from '~/components/elements/ResumeBuilderHeader.vue';
 import PersonalInfoForm from '~/components/forms/PersonalInfoForm.vue';
 import ExperienceForm from '~/components/forms/ExperienceForm.vue';
@@ -16,14 +17,17 @@ import CertificatesForm from '~/components/forms/CertificatesForm.vue';
 import ResumePreview from '~/components/elements/ResumePreview.vue';
 import FirstTimeBuilderModal from '~/components/elements/FirstTimeBuilderModal.vue';
 import CloudSyncPromptModal from '~/components/elements/CloudSyncPromptModal.vue';
+import LanguageSelectionModal from '~/components/elements/LanguageSelectionModal.vue';
 import SyncIndicator from '~/components/elements/SyncIndicator.vue';
 
+const { t } = useI18n();
+
 useHead({
-    title: 'Resume Builder - Create Professional Resumes Online | Free, Unlimited and Private',
+    title: t('builder.pageTitle'),
     meta: [
         {
             name: 'description',
-            content: 'Build professional resumes online with our free resume builder. Real-time preview, instant PDF generation, unlimited downloads. No registration required, complete privacy.',
+            content: t('builder.pageDescription'),
         },
         {
             name: 'keywords',
@@ -39,15 +43,15 @@ useHead({
         },
         {
             property: 'og:site_name',
-            content: 'Free Resume Builder',
+            content: 'Resume For Free',
         },
         {
             property: 'og:title',
-            content: 'Resume Builder - Create Professional Resumes Online',
+            content: t('builder.pageTitle'),
         },
         {
             property: 'og:description',
-            content: 'Build professional resumes online with our free resume builder. Real-time preview, instant PDF generation, unlimited downloads.',
+            content: t('builder.pageDescription'),
         },
         {
             property: 'og:url',
@@ -63,11 +67,11 @@ useHead({
         },
         {
             name: 'twitter:title',
-            content: 'Resume Builder - Create Professional Resumes Online',
+            content: t('builder.pageTitle'),
         },
         {
             name: 'twitter:description',
-            content: 'Build professional resumes online with our free resume builder. Real-time preview, instant PDF generation.',
+            content: t('builder.pageDescription'),
         },
         {
             name: 'twitter:image',
@@ -85,16 +89,16 @@ const resumeStore = useResumeStore();
 const settingsStore = useSettingsStore();
 const authStore = useAuthStore();
 const { hasSeenModal, markModalSeen } = useModalSeen('firstTimeBuilder');
+const { hasSeenModal: hasSeenLanguageModal, markModalSeen: markLanguageModalSeen } = useModalSeen('languageSelection');
+const { switchLanguage } = useLanguageSwitcher();
 const { startAutoSync, stopAutoSync, isSyncing, lastSyncSuccess, lastSyncTime, lastSyncError } = useAutoSync();
 useTypstLoader();
 
-onMounted(() => {
-    settingsStore.initialize();
-    resumeStore.initialize();
-
+const checkOtherModals = () => {
     // Show first time modal for unauthenticated users
     if (!hasSeenModal() && !authStore.isAuthenticated && resumeStore.resumeCount > 0) {
         showFirstTimeModal.value = true;
+        return;
     }
 
     // Check if should show cloud sync modal for authenticated users
@@ -110,6 +114,19 @@ onMounted(() => {
             }
         }
     }
+};
+
+onMounted(() => {
+    settingsStore.initialize();
+    resumeStore.initialize();
+
+    // Show language selection modal FIRST if not seen
+    if (!hasSeenLanguageModal()) {
+        showLanguageModal.value = true;
+        return;
+    }
+
+    checkOtherModals();
 });
 watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     if (isAuthenticated) {
@@ -135,6 +152,7 @@ watch(() => resumeStore.activeResumeId, (newResumeId) => {
 const showMobilePreview = ref(false);
 const showFirstTimeModal = ref(false);
 const showCloudSyncModal = ref(false);
+const showLanguageModal = ref(false);
 const zoomLevel = ref(1);
 const minZoom = 0.5;
 const maxZoom = 2.5;
@@ -212,6 +230,13 @@ const handleContinueWithoutSync = (dontShowAgain: boolean) => {
         dismissPrompt();
     }
 };
+
+const handleLanguageSelect = (locale: string) => {
+    switchLanguage(locale);
+    markLanguageModalSeen();
+    showLanguageModal.value = false;
+    checkOtherModals();
+};
 const sectionComponents = {
     experiences: ExperienceForm,
     internships: InternshipsForm,
@@ -266,11 +291,10 @@ const orderedSections = computed(() => {
                         </div>
                         <div>
                             <h2 class="text-2xl font-semibold text-gray-900 mb-2">
-                                No Resume Selected
+                                {{ t('builder.noResumeSelected') }}
                             </h2>
                             <p class="text-gray-600">
-                                To start building your resume, you need to create or select a resume first.
-                                Go to your resumes page to create your first resume.
+                                {{ t('builder.noResumeDescription') }}
                             </p>
                         </div>
                     </div>
@@ -278,7 +302,7 @@ const orderedSections = computed(() => {
                         <NuxtLink to="/resumes">
                             <Button class="w-full">
                                 <FileText class="w-4 h-4 mr-2" />
-                                Go to Resumes Page →
+                                {{ t('builder.goToResumesPage') }} →
                             </Button>
                         </NuxtLink>
                     </div>
@@ -313,15 +337,24 @@ const orderedSections = computed(() => {
                         </ClientOnly>
                     </div>
                 </div>
-                <Button
+                <!-- Mobile FAB buttons -->
+                <div
                     v-if="!showMobilePreview"
-                    class="lg:hidden fixed bottom-6 right-6 z-40 h-14 px-4 rounded-full shadow-lg flex items-center space-x-2"
-                    size="default"
-                    @click="showMobilePreview = true"
+                    class="lg:hidden fixed bottom-6 right-6 z-40 flex items-center gap-2"
                 >
-                    <EyeIcon class="h-5 w-5" />
-                    <span class="text-sm font-medium">Preview</span>
-                </Button>
+                    <LanguageSelector
+                        button-class="bg-black text-white border-black hover:bg-gray-800 shadow-lg"
+                    />
+                    <Button
+                        class="h-9 w-9 p-0 bg-black text-white border-black hover:bg-gray-800 shadow-lg"
+                        variant="outline"
+                        size="default"
+                        @click="showMobilePreview = true"
+                    >
+                        <EyeIcon class="h-4 w-4" />
+                        <span class="sr-only">{{ t('common.preview') }}</span>
+                    </Button>
+                </div>
                 <div
                     v-if="showMobilePreview"
                     class="lg:hidden fixed inset-0 z-50 overflow-y-auto bg-black bg-opacity-50"
@@ -330,9 +363,10 @@ const orderedSections = computed(() => {
                         <div class="bg-white rounded-lg max-w-full w-full max-h-[90vh] flex flex-col">
                             <div class="p-4 border-b border-gray-200 flex justify-between items-center">
                                 <h3 class="text-lg font-medium">
-                                    Resume Preview
+                                    {{ t('builder.resumePreview') }}
                                 </h3>
                                 <div class="flex items-center gap-2">
+                                    <LanguageSelector size="sm" />
                                     <ZoomControls
                                         :max-zoom="maxZoom"
                                         :min-zoom="minZoom"
@@ -384,6 +418,10 @@ const orderedSections = computed(() => {
             @close="handleCloudSyncModalClose"
             @enable-sync="handleEnableSync"
             @continue-locally="handleContinueWithoutSync"
+        />
+        <LanguageSelectionModal
+            :is-open="showLanguageModal"
+            @select="handleLanguageSelect"
         />
     </ClientOnly>
 </template>

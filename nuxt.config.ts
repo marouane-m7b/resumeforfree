@@ -1,7 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
-// eslint-disable-next-line no-undef
+
 export default defineNuxtConfig({
     modules: [
         'shadcn-nuxt',
@@ -9,6 +9,7 @@ export default defineNuxtConfig({
         'pinia-plugin-persistedstate/nuxt',
         '@nuxt/eslint',
         '@vite-pwa/nuxt',
+        '@nuxtjs/i18n',
         'nitro-cloudflare-dev',
         '@nuxtjs/turnstile',
     ],
@@ -29,7 +30,7 @@ export default defineNuxtConfig({
                 { name: 'viewport', content: 'width=device-width, initial-scale=1' },
                 { name: 'format-detection', content: 'telephone=no' },
                 { name: 'robots', content: 'index, follow' },
-                { name: 'author', content: 'Resume Builder' },
+                { name: 'author', content: 'Resume For Free' },
                 { name: 'theme-color', content: '#3b82f6' },
             ],
         },
@@ -39,7 +40,7 @@ export default defineNuxtConfig({
 
     site: {
         url: 'https://resumeforfree.com',
-        name: 'Resume Builder',
+        name: 'Resume For Free',
         description: 'Build professional resumes for free. No servers, no registration, no payments. Unlimited downloads and resumes with complete privacy.',
         defaultLocale: 'en',
     },
@@ -96,14 +97,42 @@ export default defineNuxtConfig({
         },
     },
 
+    i18n: {
+        defaultLocale: 'en',
+        locales: [
+            {
+                code: 'en',
+                name: 'English',
+                file: 'en.json',
+                iso: 'en-US',
+                dir: 'ltr',
+            },
+            {
+                code: 'ar',
+                name: 'العربية',
+                file: 'ar.json',
+                iso: 'ar-SA',
+                dir: 'rtl',
+            },
+        ],
+        lazy: true,
+        langDir: 'locales',
+        strategy: 'no_prefix',
+        detectBrowserLanguage: {
+            useCookie: true,
+            cookieKey: 'i18n_redirected',
+            redirectOn: 'root',
+        },
+    },
+
     piniaPluginPersistedstate: {
         storage: 'localStorage',
     },
 
     pwa: {
         manifest: {
-            name: 'Resume Builder',
-            short_name: 'Resume Builder',
+            name: 'Resume For Free',
+            short_name: 'Resume For Free',
             description: 'Build professional resumes for free',
             theme_color: '#3b82f6',
             background_color: '#ffffff',

@@ -2,16 +2,23 @@ import jwt from '@tsndr/cloudflare-worker-jwt';
 import type { D1Database } from '@cloudflare/workers-types';
 
 const JWT_SECRET = process.env.JWT_SECRET;
+interface UserSettings {
+    id: string;
+    user_id: string;
+    settings: string | unknown;
+    created_at: string;
+    updated_at: string;
+}
 class DatabaseService {
     constructor(private db: D1Database) {}
-    async getUserSettings(userId: string): Promise<any> {
+    async getUserSettings(userId: string): Promise<UserSettings | null> {
         return await this.db
             .prepare('SELECT * FROM user_settings WHERE user_id = ?')
             .bind(userId)
-            .first();
+            .first<UserSettings>();
     }
 
-    async upsertUserSettings(userId: string, settings: any): Promise<void> {
+    async upsertUserSettings(userId: string, settings: unknown): Promise<void> {
         const existingSettings = await this.getUserSettings(userId);
         if (existingSettings) {
             await this.db
@@ -44,7 +51,7 @@ export default defineEventHandler(async (event) => {
         });
     }
     const decoded = jwt.decode(token);
-    const payload = decoded.payload as any;
+    const payload = decoded.payload as { sub: string };
     const userId = payload.sub;
     const body = await readBody(event);
     const { settings } = body;
@@ -63,8 +70,10 @@ export default defineEventHandler(async (event) => {
     }
     const dbService = new DatabaseService(db);
     await dbService.upsertUserSettings(userId, settings);
+    const updatedSettings = await dbService.getUserSettings(userId);
     return {
         success: true,
         settings,
+        updated_at: updatedSettings?.updated_at || null,
     };
 });

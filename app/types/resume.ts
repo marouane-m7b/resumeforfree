@@ -124,6 +124,7 @@ export interface ResumeData {
     softSkills: string;
     sectionOrder: SectionOrder;
     sectionHeaders: SectionHeaders;
+    sectionHeadersI18n?: Record<string, Partial<SectionHeaders>>;
     sectionPlacement: SectionPlacement;
 }
 export interface Resume {
@@ -142,6 +143,7 @@ export interface MultiResumeState {
 export interface AppSettings {
     selectedFont: string;
     selectedTemplate: string;
+    locale: string;
     isRawMode: boolean;
     showDownloadMenu: boolean;
     showFontMenu: boolean;
@@ -181,24 +183,11 @@ export const defaultResumeData: ResumeData = {
         languages: 8,
         certificates: 9,
     },
-    sectionHeaders: {
-        personalInfo: 'Personal Information',
-        profile: 'Profile',
-        info: 'Info',
-        socialLinks: 'Links',
-        projects: 'Projects',
-        languages: 'Languages',
-        experience: 'Employment History',
-        internships: 'Internships',
-        education: 'Education',
-        skills: 'Skills',
-        volunteering: 'Volunteering',
-        certificates: 'Certificates',
-    },
+    sectionHeaders: {} as SectionHeaders,
     sectionPlacement: {
-        skills: 'right',
-        projects: 'right',
-        volunteering: 'right',
+        skills: 'left',
+        projects: 'left',
+        volunteering: 'left',
         languages: 'right',
         certificates: 'right',
     },
@@ -206,6 +195,7 @@ export const defaultResumeData: ResumeData = {
 export const defaultAppSettings: AppSettings = {
     selectedFont: 'Calibri',
     selectedTemplate: 'default',
+    locale: 'en',
     isRawMode: false,
     showDownloadMenu: false,
     showFontMenu: false,
@@ -223,11 +213,30 @@ export const defaultAppSettings: AppSettings = {
         certificates: true,
     },
 };
-export const availableFonts = [
-    { name: 'Calibri', family: 'Calibri' },
-    { name: 'Geist', family: 'Geist' },
-    { name: 'Roboto', family: 'Roboto' },
-];
+
+// Language-specific font configurations
+export const availableFonts = {
+    en: [
+        { name: 'Calibri', family: 'Calibri' },
+        { name: 'Geist', family: 'Geist' },
+        { name: 'Roboto', family: 'Roboto' },
+    ],
+    ar: [
+        { name: 'Naskh', family: 'Naskh' },
+    ],
+};
+
+// Function to get fonts for current language
+export const getFontsForLanguage = (language: string) => {
+    return availableFonts[language as keyof typeof availableFonts] || availableFonts.en;
+};
+
+// Default font for each language
+export const getDefaultFontForLanguage = (language: string) => {
+    const fonts = getFontsForLanguage(language);
+    return fonts[0]?.family || 'Calibri';
+};
+
 export const availableTemplates = [
     {
         id: 'default',

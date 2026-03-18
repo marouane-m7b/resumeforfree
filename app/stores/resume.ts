@@ -142,21 +142,7 @@ export const useResumeStore = defineStore('resume', {
                     }
                 }
                 if (!resume.data.sectionHeaders) {
-                    resume.data.sectionHeaders = { ...defaultResumeData.sectionHeaders };
-                }
-                else {
-                    if (resume.data.sectionHeaders.internships === undefined) {
-                        resume.data.sectionHeaders.internships = 'Internships';
-                    }
-                    if (resume.data.sectionHeaders.projects === undefined) {
-                        resume.data.sectionHeaders.projects = 'Projects';
-                    }
-                    if (resume.data.sectionHeaders.languages === undefined) {
-                        resume.data.sectionHeaders.languages = 'Languages';
-                    }
-                    if (resume.data.sectionHeaders.certificates === undefined) {
-                        resume.data.sectionHeaders.certificates = 'Certificates';
-                    }
+                    resume.data.sectionHeaders = {} as SectionHeaders;
                 }
                 if (!resume.data.sectionPlacement) {
                     resume.data.sectionPlacement = { ...defaultResumeData.sectionPlacement };
@@ -807,11 +793,21 @@ export const useResumeStore = defineStore('resume', {
                 this.updateResumeData(this.activeResumeId, { sectionOrder: { ...newOrder } });
             }
         },
-        updateSectionHeader(section: keyof SectionHeaders, headerText: string) {
+        updateSectionHeader(section: keyof SectionHeaders, headerText: string, locale: string) {
             if (this.activeResumeId) {
                 const currentData = this.resumes[this.activeResumeId].data;
-                const newHeaders = { ...currentData.sectionHeaders, [section]: headerText };
-                this.updateResumeData(this.activeResumeId, { sectionHeaders: newHeaders });
+
+                // Initialize sectionHeadersI18n if it doesn't exist
+                const i18nHeaders = currentData.sectionHeadersI18n || {};
+
+                // Initialize locale object if it doesn't exist
+                const localeHeaders = i18nHeaders[locale] || {};
+
+                // Update the header for the current locale
+                const newLocaleHeaders = { ...localeHeaders, [section]: headerText };
+                const newI18nHeaders = { ...i18nHeaders, [locale]: newLocaleHeaders };
+
+                this.updateResumeData(this.activeResumeId, { sectionHeadersI18n: newI18nHeaders });
             }
         },
         updateSectionPlacement(section: keyof SectionPlacement, placement: 'left' | 'right') {
@@ -890,15 +886,15 @@ export const useResumeStore = defineStore('resume', {
                 const serverResumes = await api.resumes.list();
                 await this.reconcileServerResumes(serverResumes);
             }
-            catch (error: any) {
+            catch (error: unknown) {
                 console.error('Failed to fetch server resumes:', error);
-                this.error = error.message || 'Failed to fetch resumes from server';
+                this.error = (error as Error).message || 'Failed to fetch resumes from server';
             }
             finally {
                 this.isLoading = false;
             }
         },
-        async reconcileServerResumes(serverResumes: any[]) {
+        async reconcileServerResumes(serverResumes: Array<{ id: string; name: string; data: ResumeData; createdAt: string; updatedAt: string }>) {
             for (const serverResume of serverResumes) {
                 const localResumeId = this.findLocalResumeByServerId(serverResume.id);
                 if (localResumeId) {
@@ -931,6 +927,23 @@ export const useResumeStore = defineStore('resume', {
                     };
                 }
             }
+
+            const serverResumeIds = new Set(serverResumes.map(r => r.id));
+            let orphanedCount = 0;
+
+            for (const [localId, localResume] of Object.entries(this.resumes)) {
+                if (localResume.serverId && !serverResumeIds.has(localResume.serverId)) {
+                    console.log(`Resume "${localResume.name}" (${localId}) was deleted from server, clearing serverId`);
+                    this.resumes[localId].serverId = undefined;
+                    this.resumes[localId].updatedAt = new Date().toISOString();
+                    orphanedCount++;
+                }
+            }
+
+            if (orphanedCount > 0 && import.meta.client) {
+                const { toast } = await import('vue-sonner');
+                toast.info(`${orphanedCount} resume${orphanedCount > 1 ? 's' : ''} removed from cloud sync`);
+            }
         },
         findLocalResumeByServerId(serverId: string): string | null {
             for (const [localId, resume] of Object.entries(this.resumes)) {
@@ -960,7 +973,7 @@ export const useResumeStore = defineStore('resume', {
                 }
                 this.resumes[resumeId].updatedAt = new Date().toISOString();
             }
-            catch (error: any) {
+            catch (error: unknown) {
                 console.error('Failed to sync resume to server:', error);
                 throw error;
             }
